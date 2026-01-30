@@ -3,6 +3,7 @@ package com.hiennv.flutter_callkit_incoming
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -19,7 +20,8 @@ import java.lang.ref.WeakReference
 
 /** FlutterCallkitIncomingPlugin */
 class FlutterCallkitIncomingPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
-    PluginRegistry.RequestPermissionsResultListener {
+    PluginRegistry.RequestPermissionsResultListener,
+    PluginRegistry.NewIntentListener {
     companion object {
 
         const val EXTRA_CALLKIT_CALL_DATA = "EXTRA_CALLKIT_CALL_DATA"
@@ -407,6 +409,7 @@ class FlutterCallkitIncomingPlugin : FlutterPlugin, MethodCallHandler, ActivityA
         instance.context = binding.activity.applicationContext
         instance.activity = binding.activity
         binding.addRequestPermissionsResultListener(this)
+        binding.addOnNewIntentListener(this)
     }
 
     override fun onDetachedFromActivityForConfigChanges() {
@@ -416,11 +419,26 @@ class FlutterCallkitIncomingPlugin : FlutterPlugin, MethodCallHandler, ActivityA
         instance.context = binding.activity.applicationContext
         instance.activity = binding.activity
         binding.addRequestPermissionsResultListener(this)
+        binding.addOnNewIntentListener(this)
     }
 
     override fun onDetachedFromActivity() {
         instance.context = null
         instance.activity = null
+    }
+
+    override fun onNewIntent(intent: Intent): Boolean {
+        if (intent.action == CallkitConstants.ACTION_CALL_RETURN) {
+            val bundle = intent.extras?.getBundle(EXTRA_CALLKIT_CALL_DATA)
+            val body = HashMap<String, Any?>()
+            if (bundle != null) {
+                body["id"] = bundle.getString(CallkitConstants.EXTRA_CALLKIT_ID, "")
+            }
+            body["event"] = CallkitConstants.ACTION_CALL_RETURN
+            sendEvent(CallkitConstants.ACTION_CALL_RETURN, body)
+            return true
+        }
+        return false
     }
 
     class EventCallbackHandler : EventChannel.StreamHandler {
